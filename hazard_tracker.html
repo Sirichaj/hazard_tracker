@@ -1,0 +1,294 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.app{padding:1rem 0;font-family:var(--font-sans);color:var(--color-text-primary)}
+h1{font-size:19px;font-weight:500;margin-bottom:4px}
+.sub{font-size:13px;color:var(--color-text-secondary);margin-bottom:1.25rem}
+.drop{border:1.5px dashed var(--color-border-secondary);border-radius:var(--border-radius-lg);padding:1.75rem;text-align:center;cursor:pointer;background:var(--color-background-secondary);margin-bottom:1rem}
+.drop:hover,.drop.over{border-color:#185FA5}
+.drop p{font-size:14px;color:var(--color-text-secondary);margin-bottom:5px}
+.drop small{font-size:12px;color:var(--color-text-tertiary)}
+.upi{width:34px;height:34px;margin:0 auto 10px;opacity:.3}
+.ok{display:none;background:#EAF3DE;border:0.5px solid #639922;border-radius:var(--border-radius-md);padding:9px 14px;font-size:13px;color:#3B6D11;margin-bottom:1rem}
+.sts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1.25rem}
+.sc{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:12px}
+.sc .l{font-size:11px;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
+.sc .v{font-size:22px;font-weight:500}
+.ctrl{display:flex;gap:8px;margin-bottom:1rem;flex-wrap:wrap;align-items:center}
+.ctrl select{padding:7px 10px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:transparent;color:var(--color-text-primary);font-size:13px;cursor:pointer}
+.btn:hover{background:var(--color-background-secondary)}
+.btn-dl{background:#0F6E56;color:#fff;border-color:#0F6E56}
+.btn-dl:hover{background:#085041}
+.wrap{overflow-x:auto;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:var(--color-background-secondary);padding:10px 14px;text-align:left;font-weight:500;font-size:12px;color:var(--color-text-secondary);border-bottom:0.5px solid var(--color-border-tertiary);position:sticky;top:0;z-index:2}
+tbody td{padding:11px 14px;vertical-align:middle;border-bottom:0.5px solid var(--color-border-tertiary);line-height:1.55}
+tbody tr:last-child td{border-bottom:none}
+.hcell{font-size:13px;font-weight:500;text-align:center}
+.namecell{font-size:13px;color:var(--color-text-primary);line-height:1.6}
+.dcode{display:inline-block;font-size:11px;color:var(--color-text-secondary);margin-top:3px;font-family:var(--font-mono)}
+.empty{text-align:center;padding:3rem;color:var(--color-text-tertiary);font-size:14px}
+#fi{display:none}
+</style>
+
+<div class="app">
+  <h1>แบบบ่งชี้อันตราย — Hazard Identification Tracker</h1>
+  <p class="sub">อัปโหลดไฟล์ Excel — ผลลัพธ์จะเรียงตามขั้นตอน โดยแสดง 1 แถวต่อ 1 ประเภทอันตราย</p>
+
+  <div class="drop" id="dz" onclick="document.getElementById('fi').click()">
+    <svg class="upi" viewBox="0 0 34 34" fill="none">
+      <rect width="34" height="34" rx="7" fill="currentColor" opacity=".1"/>
+      <path d="M17 6v14M11 12l6-6 6 6M7 25h20" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <p>คลิกหรือลากไฟล์ Excel มาวาง</p>
+    <small>รองรับ .xlsx — แบบฟอร์มชี้บ่งอันตราย (Hazard Identification)</small>
+  </div>
+  <input type="file" id="fi" accept=".xlsx">
+
+  <div class="ok" id="okbar"></div>
+
+  <div id="ra" style="display:none">
+    <div class="sts" id="sts"></div>
+    <div class="ctrl">
+      <span style="font-size:11px;font-weight:500;color:var(--color-text-tertiary)">กรอง:</span>
+      <select id="hf"><option value="">ประเภทอันตรายทั้งหมด</option></select>
+      <select id="af"><option value="">พื้นที่/เครื่องจักรทั้งหมด</option></select>
+      <button class="btn btn-dl" id="eb">Export Excel ↓</button>
+    </div>
+    <div class="wrap">
+      <table id="mt">
+        <thead><tr>
+          <th style="width:42%;border-right:0.5px solid var(--color-border-tertiary)">ประเภทอันตราย</th>
+          <th style="width:58%">ชื่องาน หรือกิจกรรมที่เกี่ยวข้อง<br>พร้อมระบุรหัสเอกสาร</th>
+        </tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const HZ_DEFAULT=[
+  'จุดหมุน จุดหนีบ บีบ อัด','ที่สูงตั้งแต่ 1.8 เมตร','ของมีคม บาด ทิ่ม แทง',
+  'สารเคมีชนิดกรด ด่าง','ที่อับอากาศ','วัตถุเคลื่อนที่ กลิ้งชน',
+  'ลื่น สะดุด หกล้ม','สิ่งกีดขวางที่ทำให้เกิดการชน กระแทก','แหล่งจ่ายไฟฟ้า สายไฟ',
+  'วัตถุรังสีชนิดรุนแรง','ผิวสัมผัสร้อนจัด เย็นจัด','ของพังทลาย หล่นทับ ตกใส่ จากด้านบน',
+  'รถงา รถคีบ รถตัก','ประกายไฟ เปลวไฟ','วัตถุปลิว กระเด็น พุ่งใส่',
+  'อุปกรณ์แรงดันสูง','วัตถุหนักมากกว่า 55 kg','วัตถุที่สามารถระเบิดได้',
+  'หลุม บ่อ ที่ทำให้จมน้ำ','รถยนต์ รถบรรทุก','สัตว์อันตราย สัตว์มีพิษ'
+];
+
+// สีพื้นหลัง และสีตัวอักษร ตามรูป (สลับ เหลือง/เขียว/ฯลฯ ตามกลุ่ม)
+// จากรูป: บางประเภทเหลืองสด บางประเภทเขียวสด
+// กำหนดสีแต่ละ index 0-20
+const BG=[
+  '#FFD600','#FFD600','#FFD600','#FFD600','#FFD600',
+  '#FFD600','#FFD600','#FFD600','#FFD600','#FFD600',
+  '#4CAF50','#4CAF50','#4CAF50','#4CAF50','#4CAF50',
+  '#4CAF50','#4CAF50','#4CAF50','#4CAF50','#4CAF50','#4CAF50'
+];
+const TC=[
+  '#5C4000','#5C4000','#5C4000','#5C4000','#5C4000',
+  '#5C4000','#5C4000','#5C4000','#5C4000','#5C4000',
+  '#1B3A1F','#1B3A1F','#1B3A1F','#1B3A1F','#1B3A1F',
+  '#1B3A1F','#1B3A1F','#1B3A1F','#1B3A1F','#1B3A1F','#1B3A1F'
+];
+
+// แต่จากรูปจริง สีสลับกันเป็นรายแถว ตามประเภทอันตรายที่ต่างกัน
+// ให้ใช้สีจาก palette ที่ชัดเจน แยก 21 สี
+const ROWBG=[
+  '#FFF176','#FFF176','#FFF176','#FFF176','#FFF176',
+  '#FFF176','#FFF176','#FFF176','#FFF176','#FFF176',
+  '#A5D6A7','#A5D6A7','#A5D6A7','#A5D6A7','#A5D6A7',
+  '#A5D6A7','#A5D6A7','#A5D6A7','#A5D6A7','#A5D6A7','#A5D6A7'
+];
+
+let allRows=[];
+let hzNames=[...HZ_DEFAULT];
+
+const dz=document.getElementById('dz');
+const fi=document.getElementById('fi');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');load(e.dataTransfer.files[0])});
+fi.addEventListener('change',e=>load(e.target.files[0]));
+
+function load(file){
+  if(!file||!file.name.endsWith('.xlsx')){alert('กรุณาเลือกไฟล์ .xlsx');return}
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      parse(wb.Sheets[wb.SheetNames[0]],file.name);
+    }catch(err){alert('อ่านไฟล์ไม่ได้: '+err.message)}
+  };
+  r.readAsArrayBuffer(file);
+}
+
+function cv(ws,r,c){
+  const cell=ws[XLSX.utils.encode_cell({r,c})];
+  return cell?cell.v:null;
+}
+
+function parse(ws,fname){
+  const ref=XLSX.utils.decode_range(ws['!ref']||'A1:Z30');
+  const maxR=ref.e.r;
+  let hRow=-1,hzCol=4;
+
+  for(let r=0;r<=maxR;r++){
+    const a=cv(ws,r,0),b=cv(ws,r,1);
+    if(a==='ที่'&&typeof b==='string'&&b.includes('ขั้นตอนการปฏิบัติงาน')){hRow=r;break}
+  }
+  if(hRow<0){alert('ไม่พบโครงสร้างแบบฟอร์ม');return}
+
+  for(let c=0;c<=30;c++){if(cv(ws,hRow+1,c)===1){hzCol=c;break}}
+
+  const hz=[];
+  for(let h=0;h<21;h++){
+    const v=cv(ws,hRow+2,hzCol+h);
+    hz.push(v?String(v).trim():HZ_DEFAULT[h]);
+  }
+  hzNames=[...hz];
+
+  const dataStart=hRow+4;
+  let curArea='';
+  const flat=[];
+
+  for(let r=dataStart;r<=maxR;r++){
+    const numVal=cv(ws,r,0);
+    const nameVal=cv(ws,r,1);
+    const docVal=cv(ws,r,2);
+    if(!nameVal||typeof nameVal!=='string') continue;
+    if(nameVal.includes('สรุปจำนวน')||nameVal.includes('หมายเหตุ')) continue;
+
+    const ns=numVal!==null?String(numVal):'';
+    const isMain=ns!==''&&!ns.includes('.')&&!isNaN(Number(ns))&&Number.isInteger(Number(numVal));
+    const isSub=/\d+[.]+\d+/.test(ns);
+
+    if(isMain&&!isSub){
+      if(!nameVal.includes('โปรดระบุ')) curArea=nameVal.trim();
+    } else if(isSub){
+      if(nameVal.trim()==='โปรดระบุ') continue;
+      const doc=docVal?String(docVal).trim():'';
+      for(let h=0;h<21;h++){
+        const v=cv(ws,r,hzCol+h);
+        if(v&&String(v).includes('ü')){
+          flat.push({hzIdx:h,hzName:hz[h],stepNum:ns,stepName:nameVal.trim(),doc,area:curArea});
+        }
+      }
+    }
+  }
+
+  // เรียงตาม stepNum ก่อน แล้ว hzIdx
+  flat.sort((a,b)=>{
+    const an=parseFloat(a.stepNum.replace('..','.'))||0;
+    const bn=parseFloat(b.stepNum.replace('..','.'))||0;
+    if(an!==bn) return an-bn;
+    return a.hzIdx-b.hzIdx;
+  });
+
+  allRows=flat;
+  buildUI(fname);
+}
+
+function buildUI(fname){
+  document.getElementById('okbar').textContent=`โหลดสำเร็จ: ${fname} — พบ ${allRows.length} แถว`;
+  document.getElementById('okbar').style.display='block';
+  document.getElementById('ra').style.display='block';
+
+  const hf=document.getElementById('hf');
+  hf.innerHTML='<option value="">ประเภทอันตรายทั้งหมด</option>';
+  hzNames.forEach((h,i)=>{
+    const o=document.createElement('option');
+    o.value=i;o.textContent=`${i+1}. ${h}`;hf.appendChild(o);
+  });
+
+  const areas=[...new Set(allRows.map(d=>d.area))].filter(Boolean);
+  const af=document.getElementById('af');
+  af.innerHTML='<option value="">พื้นที่/เครื่องจักรทั้งหมด</option>';
+  areas.forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a;af.appendChild(o)});
+
+  hf.onchange=render;
+  af.onchange=render;
+  document.getElementById('eb').onclick=exportXL;
+  render();
+}
+
+function getFiltered(){
+  const hf=document.getElementById('hf').value;
+  const af=document.getElementById('af').value;
+  return allRows.filter(d=>{
+    if(af&&d.area!==af) return false;
+    if(hf!==''&&d.hzIdx!==parseInt(hf)) return false;
+    return true;
+  });
+}
+
+function getRowBg(hzIdx){
+  // สีพื้นหลังสลับตามกลุ่มประเภทอันตราย จากรูปตัวอย่าง:
+  // เหลืองสด = อันตรายประเภทที่มีความเสี่ยงสูง (1,3,7,8,12,13,15,21)
+  // เขียวสด = อันตรายประเภทที่มีความเสี่ยงปานกลาง
+  // ใช้สีสลับ 2 สี คู่ที่ต่างกัน ให้อ่านง่าย
+  const yellows=new Set([0,2,6,7,11,12,14,20]); // index ที่เป็นเหลือง
+  return yellows.has(hzIdx)
+    ? {bg:'#FFF176',tc:'#5C4000'}
+    : {bg:'#C8E6C9',tc:'#1B4D1E'};
+}
+
+function render(){
+  const rows=getFiltered();
+  const tb=document.getElementById('tb');
+  tb.innerHTML='';
+
+  if(!rows.length){
+    tb.innerHTML='<tr><td colspan="2" class="empty">ไม่พบข้อมูล</td></tr>';
+    updateStats(rows);return;
+  }
+
+  rows.forEach(d=>{
+    const {bg,tc}=getRowBg(d.hzIdx);
+    const tr=document.createElement('tr');
+
+    const docPart=d.doc&&d.doc!=='ไม่มี / ต้องตรวจสอบ'
+      ?`<div class="dcode">${d.doc}</div>`
+      :(d.doc?`<div style="font-size:11px;color:#999">${d.doc}</div>`:'');
+
+    tr.innerHTML=`
+      <td style="background:${bg};border-right:0.5px solid rgba(0,0,0,0.12);border-bottom:0.5px solid rgba(0,0,0,0.12)">
+        <div class="hcell" style="color:${tc}">${d.hzName}</div>
+      </td>
+      <td style="background:${bg};border-bottom:0.5px solid rgba(0,0,0,0.12)">
+        <div class="namecell" style="color:${tc}">${d.stepName}</div>
+        ${docPart}
+      </td>`;
+    tb.appendChild(tr);
+  });
+
+  updateStats(rows);
+}
+
+function updateStats(rows){
+  const hTypes=new Set(rows.map(d=>d.hzIdx)).size;
+  const areas=new Set(rows.map(d=>d.area)).size;
+  document.getElementById('sts').innerHTML=`
+    <div class="sc"><div class="l">จำนวนแถวทั้งหมด</div><div class="v">${rows.length}</div></div>
+    <div class="sc"><div class="l">ประเภทอันตราย</div><div class="v">${hTypes}</div></div>
+    <div class="sc"><div class="l">พื้นที่/เครื่องจักร</div><div class="v">${areas}</div></div>`;
+}
+
+function exportXL(){
+  if(!allRows.length) return;
+  const rows=getFiltered();
+  const data=[['ประเภทอันตราย','ชื่องาน / กิจกรรมที่เกี่ยวข้อง พร้อมระบุรหัสเอกสาร','รหัสเอกสาร','พื้นที่ / เครื่องจักร','รหัสขั้นตอน']];
+  rows.forEach(d=>{
+    data.push([d.hzName, d.stepName, d.doc||'', d.area||'', d.stepNum]);
+  });
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=[{wch:32},{wch:60},{wch:25},{wch:22},{wch:10}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Hazard Tracking');
+  XLSX.writeFile(wb,'Hazard_Identification_Tracking.xlsx');
+}
+</script>
